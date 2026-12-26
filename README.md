@@ -48,3 +48,54 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于 2.4.2.2）�
 
 - `branch1` 版本号格式固定为 `v2.10.0_*`，每次维护或修复只递增末尾数字（当前 `v2.10.0_1`）。
 - 更详细的结构与模块说明见本地项目文档 `项目结构.md`。
+
+---
+
+# ElkRDA (World of Tanks Battle Information Mod)
+
+ElkRDA is a World of Tanks client mod (Python 2.7, for game version 2.4.2.2) built around **information broadcasting**: it presents key battle events through on-screen local hints and team/local broadcasts. It does not provide aiming assistance, armor panels, or other separate HUDs.
+
+## Branch Overview
+
+| Branch | Role | Version | Notes |
+|---|---|---|---|
+| `branch1` | Maintenance | v2.10.0_1 | No new features; maintenance and bug fixes only. Does **not** include enemy reload measurement ("reload seconds"). |
+| `branch2` | Development | v2.10.0 | Main development branch for future features. **Includes** enemy reload measurement ("reload seconds"). |
+
+This is **branch1 (maintenance)**. Use `branch2` for the reload measurement feature and future updates.
+
+## Features
+
+- Incoming / outgoing damage broadcasts and local hints (vehicle, damage, reload time, distance, etc., with configurable templates and thresholds)
+- Enemy artillery fire alerts and ballistic back-calculation to a direction/grid broadcast (`$spg_dir`)
+- Black-gun (camper) broadcast: whitelist, distance threshold, sliding-window accumulation; the timer restarts on every hit, and magazine/drum/autocannon guns use their intra-clip/short reload
+- Big-gun broadcast: full details for damage >= 400; reload time only below 400
+- Low-HP warnings, special-destruction detection, burst damage compression
+- Multi-language support (Simplified Chinese / Traditional Chinese / English) and in-game settings UI
+
+## Repository Layout
+
+- `configs/` — default/current configuration (`ElkRDA.json`)
+- `源代码/` — mod Python source (`res/scripts/client/gui/mods/`)
+- `ElkRDA.zip` — install package containing `ElkRDA.wotmod`, dependencies (`aslain.modmenu`, `net.openwg.gameface`), and `configs/`
+- `README.md` — this file
+
+## Installation
+
+1. Exit the game.
+2. Extract `ElkRDA.zip`.
+3. Copy the `.wotmod` files under `2.4.2.2/` (`ElkRDA.wotmod` and the two dependencies) into `mods/<current game version>/`.
+4. Copy `configs/ElkRDA/` into `mods/configs/ElkRDA/`.
+5. Launch the game and adjust settings as needed.
+
+> If using `ElkRDA.bat` from the full distribution: place it in the game root folder (next to the `mods` directory) together with `ElkRDA.zip`, then run it to install automatically while keeping the newer dependency versions.
+
+## Configuration and Logs
+
+- In-game config: `mods/configs/ElkRDA/ElkRDA.json` (missing keys are filled with defaults automatically)
+- Log: `mods/configs/ElkRDA/ElkRDA.log`
+
+## Versioning
+
+- `branch1` uses `v2.10.0_*`; each maintenance/fix increments only the trailing number (currently `v2.10.0_1`).
+- For detailed module documentation, see the local `项目结构.md`.
