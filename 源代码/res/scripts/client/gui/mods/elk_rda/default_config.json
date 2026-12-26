@@ -1,0 +1,163 @@
+{
+    "announce_ammo_rack": {
+        "enabled": true,
+        "format": "我使用 [$shelltype_name] 对 [$d_tank] 射击了 $burst_total 发，触发弹药架殉爆",
+        "format_defender": "我被[$a_tank]使用[$shelltype_name]打爆了弹药架"
+    },
+    "announce_big_gun_damage": {
+        "format": "我使用 [$shelltype_name] 对 [$d_tank] {if_penetrated}造成了 $damage（$damage_roll）伤害{else_penetrated}未能击穿{end_penetrated}，我需 $reload",
+        "reload_only_format": "我需 $reload"
+    },
+    "announce_black_gun": {
+        "enabled": true,
+        "format": "我在 $window_secs 秒内使用[$shelltype_name]在 $distance 米外命中了 $d_tank，造成了 $damage 伤害",
+        "min_distance": 350,
+        "min_tier": 7,
+        "multi_format": "我在 $window_secs 秒内使用[$shelltype_name]在 $distance 米外对 $attacker_count 人累计造成 $damage 伤害",
+        "nodamage_format": "我使用[$shelltype_name]在 $distance 米外命中了 $d_tank，未能造成伤害",
+        "tank_classes": [],
+        "tanks": []
+    },
+    "announce_fall": {
+        "enabled": true,
+        "format": "我因坠落，受到了 $damage 伤害",
+        "format_death": "我因坠落阵亡",
+        "min_damage": 1
+    },
+    "announce_fire_damage": {
+        "enabled": true,
+        "format": "我使用 [$shelltype_name] 对 [$d_tank] 点燃了油箱，造成了 $damage 额外伤害",
+        "format_defender": "我被[$a_tank]使用[$shelltype_name]点燃了油箱，累计受到$damage伤害"
+    },
+    "announce_incoming_damage": {
+        "enabled": true,
+        "format": "我在3秒内受到了 $attacker_count 个人的攻击，累计受到了 $damage 伤害",
+        "min_damage": 700
+    },
+    "announce_low_health": {
+        "critical_format": "我血量已降至 $health_percent% 以下，剩余 $d_health ",
+        "critical_threshold": 20,
+        "enabled": true,
+        "format": "我血量已降至 $health_percent% 以下，剩余 $d_health ",
+        "threshold": 50
+    },
+    "announce_outgoing_damage": {
+        "big_gun_broadcast_enabled": true,
+        "enabled": true,
+        "format": "我使用 [$shelltype_name] 对 [$d_tank] 射击了 $burst_total 发，造成 $damage 伤害{if_burst}{else_burst}（$damage_roll）{end_burst}，我需 $reload_display",
+        "min_damage": 800,
+        "spg_broadcast_enabled": true
+    },
+    "announce_ramming": {
+        "enabled": true,
+        "format": "我对 $d_tank 撞击造成 $ram_out_damage 伤害，我因撞击受到 $ram_in_damage 伤害",
+        "min_damage": 50
+    },
+    "announce_spg": {
+        "enabled": true,
+        "format": "敌方火炮$a_tank命中我，炮弹方向预估来自 [$spg_dir]，{if_clip}短装填 $shot_delay 秒 / 长装填 $reload 秒{else_clip}对方正在装填，约需 $reload {end_clip}.",
+        "only_spotted": false
+    },
+    "announce_spg_damage": {
+        "format": "我使用 [$shelltype_name] 对 [$d_tank] {if_penetrated}造成了 $damage（$damage_roll）伤害{else_penetrated}未能击穿{end_penetrated}，我需 {if_clip}$shot_delay / $reload{else_clip}$reload{end_clip} 秒",
+        "multi_format": "我使用 [$shelltype_name] 对 $target_count 个人，造成了总共 $damage 伤害，我需 {if_clip}$shot_delay / $reload{else_clip}$reload{end_clip}"
+    },
+    "ares_cleanup_residue": true,
+    "ares_heat_format": "热量 %.0f%%",
+    "ares_reload_placeholder": "[热量机制]",
+    "broadcast_priority": {
+        "AT-SPG": [],
+        "SPG": [],
+        "heavyTank": [],
+        "lightTank": [],
+        "mediumTank": []
+    },
+    "burst_compression": {
+        "enabled": true,
+        "window_seconds": 3
+    },
+    "incoming": {
+        "enabled": true,
+        "format": "<font color='#CCCCCC'><font color='#E23131'>$a_tank_short</font><tab><font color='$shelltype_color'>$shelltype_name</font>{if_goldshell}<img src='img://gui/maps/icons/library/GoldIcon-2.png' width='18' height='18' align='baseline' vspace='-4'>{end_goldshell}: <font color='#E23131'><b>$damage</b></font>{if_burst}{else_burst} $damage_roll{end_burst}<tab><img src='img://gui/maps/icons/library/timerIcon.png' width='16' height='16' align='baseline' vspace='-2'><font color='#FFFFFF'><b>{if_clip}$shot_delay / $reload{else_clip}$reload{end_clip}</b></font>{if_burst}<tab>(命中 $burst_total 发，$burst_pen_text){end_burst}</font><font color='#E23131'>【$hidden_dir】</font>"
+    },
+    "incoming_nodamage": {
+        "enabled": true,
+        "format": "<font color='#898989'><font color='#E23131'>$a_tank_short</font><tab><font color='$shelltype_color'>$shelltype_name</font>{if_goldshell}<img src='img://gui/maps/icons/library/GoldIcon-2.png' width='18' height='18' align='baseline' vspace='-4'>{end_goldshell}: <b>$shell_damage_avg</b><tab><img src='img://gui/maps/icons/library/timerIcon.png' width='16' height='16' align='baseline' vspace='-2'><font color='#FFFFFF'><b>{if_clip}$shot_delay / $reload{else_clip}$reload{end_clip}</b></font>{if_burst}<tab>(命中 $burst_total 发，$burst_pen_text){end_burst}</font><font color='#E23131'>【$hidden_dir】</font>"
+    },
+    "language": "zh-cn",
+    "logging": {
+        "enabled": true,
+        "rotate_enabled": true
+    },
+    "only_spotted": false,
+    "outgoing": {
+        "enabled": true,
+        "format": "$shelltype_name 击中 $d_tank（剩余 $d_health HP）并造成 <b>$damage</b>{if_burst}{else_burst} $damage_roll{end_burst} 伤害"
+    },
+    "outgoing_nodamage": {
+        "enabled": true,
+        "format": "$shelltype_name 击中 $d_tank（剩余 $d_health HP）但未能击穿"
+    },
+    "perk_estimate": {
+        "ally_active_perks": true,
+        "enemy_heuristic": true
+    },
+    "real_damage_roll": true,
+    "reload": {
+        "brothers_in_arms": false,
+        "rammer": 10.0,
+        "ration": false,
+        "skill": 100.0,
+        "ventilation": 5.0
+    },
+    "shelltype_color": {
+        "ARMOR_PIERCING": "#E0E0E0",
+        "ARMOR_PIERCING_CR": "#FFD700",
+        "ARMOR_PIERCING_HE": "#FF8C00",
+        "HIGH_EXPLOSIVE": "#FFFF00",
+        "HOLLOW_CHARGE": "#FF4500"
+    },
+    "shelltype_name": {
+        "ARMOR_PIERCING": "AP",
+        "ARMOR_PIERCING_CR": "APCR",
+        "ARMOR_PIERCING_HE": "HESH",
+        "HIGH_EXPLOSIVE": "HE",
+        "HOLLOW_CHARGE": "HEAT"
+    },
+    "spectator": true,
+    "tankclass_color": {
+        "AT-SPG": "#A0CFFF",
+        "SPG": "#EFAEFF",
+        "heavyTank": "#FFACAC",
+        "lightTank": "#A2FF9A",
+        "mediumTank": "#FFF198"
+    },
+    "tankclass_name": {
+        "AT-SPG": "TD",
+        "SPG": "SPG",
+        "heavyTank": "HT",
+        "lightTank": "LT",
+        "mediumTank": "MT"
+    },
+    "taunt_group": {
+        "batches": [
+            {
+                "text": "",
+                "threshold": 0
+            },
+            {
+                "text": "",
+                "threshold": 0
+            },
+            {
+                "text": "",
+                "threshold": 0
+            },
+            {
+                "text": "",
+                "threshold": 0
+            }
+        ],
+        "enabled": false
+    }
+}

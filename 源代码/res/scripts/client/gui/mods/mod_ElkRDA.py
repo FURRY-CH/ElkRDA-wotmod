@@ -1,0 +1,37 @@
+# -*- coding: utf-8 -*-
+from gui.mods.elk_rda import core
+from gui.mods.elk_rda import settings_api
+from gui.mods.elk_rda import hooks
+from gui.mods.elk_rda import spg_direction
+from gui.mods.elk_rda import pve_probe
+
+core.loadConfig()
+try:
+    settings_api.install()
+except Exception:
+    core.log_exc('MODUI-INSTALL')
+
+try:
+    hooks.install()
+except Exception:
+    core.log_exc('HOOKS')
+
+try:
+    spg_direction.install()
+except Exception:
+    core.log_exc('SPGDIR-INSTALL')
+
+try:
+    pve_probe.install()
+except Exception:
+    core.log_exc('PVE-DIAG-INSTALL')
+
+try:
+    core.install_reload_hook()
+except Exception:
+    core.log_exc('RELOAD-HOOK-INSTALL')
+
+try:
+    core.install_dual_gun_hook()
+except Exception:
+    core.log_exc('DUAL-HOOK-INSTALL')
