@@ -6,6 +6,8 @@ import BigWorld
 from gui.mods.elk_rda import core
 
 _BUILTIN_WHITELIST_PATH = 'scripts/client/gui/mods/elk_rda/mt_whitelist.txt'
+# 内置白名单随 wotmod 打包、运行期不变；首次读取后缓存，避免每次命中都解析文件
+_whitelist_cache = [None]
 # 每次重新排窗口计时都会递增，旧回调即使未被成功取消也会因令牌不匹配被忽略
 _window_token = [0]
 
@@ -25,6 +27,9 @@ def _parse_whitelist_text(text):
 
 
 def _load_whitelist():
+    cached = _whitelist_cache[0]
+    if cached is not None:
+        return cached
     builtin_names = set()
     try:
         # 不同版本 ResMgr API 不同，直接 openSection，返回 None 即不存在
@@ -48,7 +53,9 @@ def _load_whitelist():
     if not builtin_names:
         core.log('BLACKGUN', u'no whitelist loaded (builtin missing/empty)')
 
-    return frozenset(builtin_names)
+    result = frozenset(builtin_names)
+    _whitelist_cache[0] = result
+    return result
 
 
 def _is_lt_152mm(shotUsed):
