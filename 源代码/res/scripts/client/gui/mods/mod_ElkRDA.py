@@ -2,6 +2,7 @@
 from gui.mods.elk_rda import core
 from gui.mods.elk_rda import settings_api
 from gui.mods.elk_rda import hooks
+from gui.mods.elk_rda import broadcast_black_gun
 from gui.mods.elk_rda import spg_direction
 from gui.mods.elk_rda import pve_probe
 
@@ -17,6 +18,11 @@ try:
     hooks.install()
 except Exception:
     core.log_exc('HOOKS')
+
+try:
+    broadcast_black_gun.install()
+except Exception:
+    core.log_exc('BLACKGUN-GARAGE-INSTALL')
 
 try:
     spg_direction.install()

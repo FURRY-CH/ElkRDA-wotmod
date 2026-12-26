@@ -8,7 +8,7 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 
 | 分支 | 定位 | 版本 | 说明 |
 |---|---|---|---|
-| `branch1` | 维护版 | v2.10.0_1 | 停止新增功能，仅维护现有功能与修复 bug；**不含**“敌方装填数秒”功能 |
+| `branch1` | 维护版 | v2.10.0_4 | 停止新增功能，仅维护现有功能与修复 bug；**不含**“敌方装填数秒”功能 |
 | `branch2` | 开发版 | v2.10.0 | 后续新功能开发主线；**包含**“敌方装填数秒”（实测装填）功能 |
 
 当前你查看的是 **branch2 开发版**，它在 `branch1` 功能基础上额外包含“敌方装填数秒”实测装填逻辑，并作为后续新功能与修改的唯一主线。
@@ -17,7 +17,7 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 
 - 敌方受击 / 造成伤害广播与本地提示（车型、伤害、装填时间、距离等，可配置模板与阈值）
 - 敌方火炮开火提示与弹道反推来向格子广播（`$spg_dir`）
-- 黑枪广播：白名单、距离门槛、滑动窗口累计；窗口按每发重新计时，弹匣/弹鼓/自动炮按短装填计时
+- 黑枪广播：不再依赖内置白名单文件，改为按车辆属性自动判定（百米精度 <0.29、弹速 ≥1000 m/s、非坦歼、非 SPG 四项全满足才排除；自己用车库含配件/乘员的有效参数，观战队友回退基础数据）；含距离门槛、滑动窗口累计，窗口按每发重新计时，弹匣/弹鼓/自动炮按短装填计时
 - 大口径广播：对敌伤害达到 400 显示完整信息，不足 400 只显示装填时间
 - 低血量预警、特殊死亡判定、连发伤害压缩
 - **敌方装填数秒**：结合客户端装填回调实测并显示装填秒数（branch2 独有）
@@ -60,7 +60,7 @@ ElkRDA is a World of Tanks client mod (Python 2.7, compatible with all World of 
 
 | Branch | Role | Version | Notes |
 |---|---|---|---|
-| `branch1` | Maintenance | v2.10.0_1 | No new features; maintenance and bug fixes only. Does **not** include enemy reload measurement ("reload seconds"). |
+| `branch1` | Maintenance | v2.10.0_4 | No new features; maintenance and bug fixes only. Does **not** include enemy reload measurement ("reload seconds"). |
 | `branch2` | Development | v2.10.0 | Main development branch for future features. **Includes** enemy reload measurement ("reload seconds"). |
 
 This is **branch2 (development)**, the only mainline for new features and ongoing changes. It builds on `branch1` and additionally includes the enemy reload measurement logic.
@@ -69,7 +69,7 @@ This is **branch2 (development)**, the only mainline for new features and ongoin
 
 - Incoming / outgoing damage broadcasts and local hints (vehicle, damage, reload time, distance, etc., with configurable templates and thresholds)
 - Enemy artillery fire alerts and ballistic back-calculation to a direction/grid broadcast (`$spg_dir`)
-- Black-gun (camper) broadcast: whitelist, distance threshold, sliding-window accumulation; the timer restarts on every hit, and magazine/drum/autocannon guns use their intra-clip/short reload
+- Black-gun (camper) broadcast: no built-in whitelist file; automatically excludes targets meeting all four criteria (100 m dispersion < 0.29, shell speed >= 1000 m/s, non-tank-destroyer, non-SPG; your own vehicle uses garage values including equipment and crew skills, while spectated allies fall back to base values); includes distance threshold and sliding-window accumulation, with the timer restarting on every hit and magazine/drum/autocannon guns using their intra-clip/short reload
 - Big-gun broadcast: full details for damage >= 400; reload time only below 400
 - Low-HP warnings, special-destruction detection, burst damage compression
 - **Enemy reload measurement**: records and shows actual reload seconds using client reload callbacks (branch2 only)
