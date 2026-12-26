@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
 """ElkRDA 多语言模块。
 
-支持三种语言：zh-cn（简体中文，默认）、zh-tw（繁体中文）、en（英语）。
+支持三种语言：zh-cn（简体中文）、zh-tw（繁体中文）、en（英语）。
+
+语言自动跟随《坦克世界》客户端语言：
+- 客户端为简体中文 -> zh-cn，繁体中文 -> zh-tw，英语 -> en；
+- 客户端为其他语言（俄语、波兰语等）或无法识别 -> 统一回退 en。
 
 两类可本地化文本：
 1. UI 字符串与代码片段（设置窗口标签、观战前缀、连发击穿描述等）
@@ -9,22 +13,17 @@
 2. 消息模板（配置里的 format / multi_format / critical_format 等文本字段）
    -> 存放在 TEMPLATES，按语言覆盖默认配置（default_config.json 为 zh-cn 主本）。
 
-当前语言保存在 ElkRDA_settings['language']；切换语言时，仍处于任一语言默认值的
-模板字段会自动切换到目标语言，用户已自定义的模板则保留不变。
+当前语言保存在 ElkRDA_settings['language']；客户端语言变化时，JSON 中的模板字段
+（广播语句、本地提示格式等）会全部重写为目标语言默认值；语言未变化时保留用户
+自定义的模板。
 """
 import copy
 
 DEFAULT_LANG = 'zh-cn'
-
-# (语言代码, 设置窗口显示名)，顺序即下拉框顺序
-LANGUAGES = [
-    ('zh-cn', u'简体中文'),
-    ('zh-tw', u'繁體中文'),
-    ('en', u'English'),
-]
-LANG_CODES = frozenset([code for code, _ in LANGUAGES])
+LANG_CODES = frozenset(('zh-cn', 'zh-tw', 'en'))
 
 _current = [DEFAULT_LANG]
+_client_code = [u'']
 
 
 # ---------------------------------------------------------------------------
@@ -38,7 +37,6 @@ STRINGS = {
         'section_local_hints': u'本地提示',
         'section_team_broadcast': u'团队广播',
         'section_special': u'特殊事件广播',
-        'section_language': u'语言',
         'section_priority': u'广播优先级（逐行选功能，特殊事件广播不参与）',
         'section_taunt': u'群体嘲讽',
         'section_black_gun': u'黑枪广播',
@@ -75,8 +73,6 @@ STRINGS = {
         'opt_fire': u'广播：起火',
         'opt_ramming': u'广播：撞击',
         'opt_fall': u'广播：坠落',
-        # 语言
-        'opt_language': u'模组语言',
         # 优先级
         'priority_none': u'无',
         'priority_incoming': u'受到伤害',
@@ -132,7 +128,6 @@ STRINGS = {
         'section_local_hints': u'本機提示',
         'section_team_broadcast': u'團隊廣播',
         'section_special': u'特殊事件廣播',
-        'section_language': u'語言',
         'section_priority': u'廣播優先級（逐行選功能，特殊事件廣播不參與）',
         'section_taunt': u'群體嘲諷',
         'section_black_gun': u'黑槍廣播',
@@ -166,7 +161,6 @@ STRINGS = {
         'opt_fire': u'廣播：起火',
         'opt_ramming': u'廣播：撞擊',
         'opt_fall': u'廣播：墜落',
-        'opt_language': u'模組語言',
         'priority_none': u'無',
         'priority_incoming': u'受到傷害',
         'priority_low_health': u'低血量預警',
@@ -217,7 +211,6 @@ STRINGS = {
         'section_local_hints': u'Local hints',
         'section_team_broadcast': u'Team broadcast',
         'section_special': u'Special event broadcast',
-        'section_language': u'Language',
         'section_priority': u'Broadcast priority (pick per row; special events excluded)',
         'section_taunt': u'Group taunt',
         'section_black_gun': u'Sniper broadcast',
@@ -251,7 +244,6 @@ STRINGS = {
         'opt_fire': u'Broadcast: fire',
         'opt_ramming': u'Broadcast: ramming',
         'opt_fall': u'Broadcast: fall',
-        'opt_language': u'Mod language',
         'priority_none': u'None',
         'priority_incoming': u'Incoming damage',
         'priority_low_health': u'Low health alert',
@@ -471,32 +463,58 @@ def _normalize(lang):
     return lang if lang in LANG_CODES else DEFAULT_LANG
 
 
-def get_language():
-    return _current[0]
-
-
 def set_language(lang):
     _current[0] = _normalize(lang)
     return _current[0]
 
 
-def lang_index(lang=None):
-    """返回某语言在 LANGUAGES 中的索引（供下拉框使用），找不到返回 0。"""
-    code = _normalize(lang) if lang is not None else _current[0]
-    for i, (c, _) in enumerate(LANGUAGES):
-        if c == code:
-            return i
-    return 0
+def _lang_from_client_code(code):
+    """把客户端语言代码映射为模组语言：中文按简繁区分，其余一律回退英语。"""
+    if not isinstance(code, basestring):
+        return 'en'
+    c = code.strip().lower().replace('_', '-')
+    if c.startswith('zh'):
+        if ('tw' in c or 'hk' in c or 'mo' in c or
+                'hant' in c or 'cht' in c or c == 'tc'):
+            return 'zh-tw'
+        return 'zh-cn'
+    if c == 'en' or c.startswith('en-'):
+        return 'en'
+    return 'en'
 
 
-def language_by_index(idx):
+def get_client_language_code():
+    """读取客户端当前语言代码（优先 scripts/client/helpers 的公开函数）。"""
+    code = None
     try:
-        idx = int(idx)
-    except (TypeError, ValueError):
-        idx = 0
-    if idx < 0 or idx >= len(LANGUAGES):
-        idx = 0
-    return LANGUAGES[idx][0]
+        import helpers
+        fn = getattr(helpers, 'getClientLanguage', None)
+        if fn is not None:
+            code = fn()
+    except Exception:
+        code = None
+    if not code:
+        try:
+            import helpers
+            fn = getattr(helpers, 'getLanguageCode', None)
+            if fn is not None:
+                code = fn()
+        except Exception:
+            code = None
+    if code is None:
+        code = u''
+    try:
+        if not isinstance(code, basestring):
+            code = unicode(code)
+    except Exception:
+        code = u''
+    _client_code[0] = code
+    return code
+
+
+def get_client_language():
+    """自动语言：中文客户端用简/繁中文，英语用英文，其他语言统一英语。"""
+    return _lang_from_client_code(get_client_language_code())
 
 
 def tr(key, *args):
@@ -599,32 +617,38 @@ def _field_target(section, field, lang):
     return s.get(field) if isinstance(s, dict) else None
 
 
-def localize_settings(settings, lang):
-    """把仍处于任一语言默认值的模板字段切换为目标语言；用户已自定义的值保留。
-    同时设置当前语言。返回是否发生了变更。"""
+def localize_settings(settings, lang, force=False):
+    """把模板字段切换为目标语言并设置当前语言，返回是否发生变更。
+
+    force=False：只替换仍处于任一语言默认值的模板字段，用户自定义值保留。
+    force=True ：无论是否用户自定义，模板字段全部重写为目标语言默认值
+                 （客户端语言变化时使用，保证 JSON 里的广播语句同步切换）。
+    """
     lang = _normalize(lang)
     set_language(lang)
     if not isinstance(settings, dict):
         return False
     changed = False
     for section, field in _TEMPLATE_FIELDS:
+        target = _field_target(section, field, lang)
+        if target is None:
+            continue
         if section is None:
             cur = settings.get(field)
-            defaults = _field_all_defaults(None, field)
-            if cur in defaults:
-                target = _field_target(None, field, lang)
-                if target is not None and cur != target:
+            if force or cur in _field_all_defaults(None, field):
+                if cur != target:
                     settings[field] = target
                     changed = True
         else:
             s = settings.get(section)
             if not isinstance(s, dict):
-                continue
+                if not force:
+                    continue
+                s = {}
+                settings[section] = s
             cur = s.get(field)
-            defaults = _field_all_defaults(section, field)
-            if cur in defaults:
-                target = _field_target(section, field, lang)
-                if target is not None and cur != target:
+            if force or cur in _field_all_defaults(section, field):
+                if cur != target:
                     s[field] = target
                     changed = True
     return changed

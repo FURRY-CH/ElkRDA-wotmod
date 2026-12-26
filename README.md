@@ -21,7 +21,7 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 - 大口径广播：对敌伤害达到 400 显示完整信息，不足 400 只显示装填时间
 - 低血量预警、特殊死亡判定、连发伤害压缩
 - **敌方装填数秒**：结合客户端装填回调实测并显示装填秒数（branch2 独有）
-- 多语言（简体中文 / 繁体中文 / 英文）与游戏内设置界面
+- 多语言：自动跟随游戏客户端语言（简体中文 / 繁体中文 / 英文；其他语言统一使用英文），切换语言时同步更新配置中的广播语句，并带有游戏内设置界面
 
 ## 仓库目录
 
@@ -73,7 +73,7 @@ This is **branch2 (development)**, the only mainline for new features and ongoin
 - Big-gun broadcast: full details for damage >= 400; reload time only below 400
 - Low-HP warnings, special-destruction detection, burst damage compression
 - **Enemy reload measurement**: records and shows actual reload seconds using client reload callbacks (branch2 only)
-- Multi-language support (Simplified Chinese / Traditional Chinese / English) and in-game settings UI
+- Multi-language: automatically follows the game client language (Simplified Chinese / Traditional Chinese / English; any other language falls back to English), updates broadcast messages in the config on language change, and includes an in-game settings UI
 
 ## Repository Layout
 
