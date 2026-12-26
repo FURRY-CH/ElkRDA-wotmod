@@ -1,61 +1,235 @@
 # -*- coding: utf-8 -*-
+import math
 import time
-import ResMgr
 import BattleReplay
 import BigWorld
 from gui.mods.elk_rda import core
 
-_BUILTIN_WHITELIST_PATH = 'scripts/client/gui/mods/elk_rda/mt_whitelist.txt'
-# 内置白名单随 wotmod 打包、运行期不变；首次读取后缓存，避免每次命中都解析文件
-_whitelist_cache = [None]
+# 黑枪白名单不再依赖 mt_whitelist.txt：全部满足以下条件才排除黑枪广播：
+# 百米精度 < 0.29、弹速 >= 1000 m/s、非坦歼型坦克、非 SPG 火炮。
+_BLACKGUN_ACCURACY_LIMIT = 0.29
+_BLACKGUN_SHELL_SPEED_LIMIT = 1000.0
+# 车库快照：进入战斗后只读此快照，避免天梯等特殊模式的临时加成影响判定。
+_garage_snapshot = [None]
+_garage_installed = [False]
 # 每次重新排窗口计时都会递增，旧回调即使未被成功取消也会因令牌不匹配被忽略
 _window_token = [0]
 
 
-def _parse_whitelist_text(text):
-    names = set()
-    for line in text.splitlines():
-        line = line.strip()
-        if not line or line.startswith('#'):
-            continue
-        hash_pos = line.find('#')
-        if hash_pos >= 0:
-            line = line[:hash_pos].strip()
-        if line:
-            names.add(line)
-    return names
-
-
-def _load_whitelist():
-    cached = _whitelist_cache[0]
-    if cached is not None:
-        return cached
-    builtin_names = set()
+def _angle_to_accuracy(angle):
     try:
-        # 不同版本 ResMgr API 不同，直接 openSection，返回 None 即不存在
-        data = None
-        try:
-            data = ResMgr.openSection(_BUILTIN_WHITELIST_PATH)
-        except Exception:
-            data = None
-        if data is not None:
-            try:
-                text = data.asString
-            except Exception:
-                text = data.asBinary.decode('utf-8')
-            builtin_names = _parse_whitelist_text(text)
-            core.log('BLACKGUN', u'builtin whitelist loaded: %d name(s)' % len(builtin_names))
-        else:
-            core.log('BLACKGUN', u'whitelist file not found: %s' % _BUILTIN_WHITELIST_PATH)
+        return math.tan(float(angle)) * 100.0
     except Exception:
-        core.log_exc('BLACKGUN-WL-BUILTIN')
+        return None
 
-    if not builtin_names:
-        core.log('BLACKGUN', u'no whitelist loaded (builtin missing/empty)')
 
-    result = frozenset(builtin_names)
-    _whitelist_cache[0] = result
-    return result
+def _factor_scalar(value, default=1.0):
+    try:
+        if isinstance(value, dict):
+            for key in ('DEFAULT', 'default'):
+                if key in value:
+                    return _factor_scalar(value[key], default)
+            for v in value.values():
+                out = _factor_scalar(v, None)
+                if out is not None:
+                    return out
+            return default
+        if isinstance(value, (list, tuple)):
+            if not value:
+                return default
+            return _factor_scalar(value[0], default)
+        f = float(value)
+        if f != f or f <= 0:
+            return default
+        return f
+    except Exception:
+        return default
+
+
+def _shell_id(shot):
+    try:
+        return tuple(shot.shell.id)
+    except Exception:
+        return None
+
+
+def _projectile_speed_factor():
+    try:
+        from items import vehicles
+        return float(vehicles.g_cache.commonConfig['miscParams']['projectileSpeedFactor'])
+    except Exception:
+        return None
+
+
+def _base_shell_speed(shotUsed):
+    if shotUsed is None:
+        return None
+    try:
+        factor = _projectile_speed_factor()
+        if factor is None or factor <= 0:
+            return None
+        return float(shotUsed.speed) / factor
+    except Exception:
+        return None
+
+
+def _base_accuracy(vtype):
+    try:
+        return _angle_to_accuracy(vtype.gun.shotDispersionAngle)
+    except Exception:
+        return None
+
+
+def _build_garage_snapshot(vehicle):
+    from gui.shared.items_parameters.params import VehicleParams
+    from gui.shared.items_parameters.shell_params import ShellParams
+    from gui.shared.items_parameters.functions import getVehicleFactors
+
+    descr = vehicle.descriptor
+    try:
+        tank_name = core._strip_nation(descr.type.name)
+    except Exception:
+        try:
+            tank_name = core._strip_nation(vehicle.type.name)
+        except Exception:
+            tank_name = ''
+
+    params = VehicleParams(vehicle, None)
+    disp = params.shotDispersionAngle
+    if isinstance(disp, (list, tuple)):
+        if not disp:
+            raise ValueError('empty shotDispersionAngle')
+        angle = disp[0]
+    else:
+        angle = disp
+    accuracy = _angle_to_accuracy(angle)
+    if accuracy is None:
+        raise ValueError('invalid shotDispersionAngle')
+
+    speed_factor = 1.0
+    try:
+        factors = getVehicleFactors(vehicle, None)
+        speed_factor = _factor_scalar(factors.get('gun/shots/speed', 1.0), 1.0)
+    except Exception:
+        core.log_exc('BLACKGUN-GARAGE-FACTORS')
+
+    speeds = {}
+    try:
+        shots = descr.gun.shots
+    except Exception:
+        shots = ()
+    for shot in shots:
+        try:
+            sid = _shell_id(shot)
+            if sid is None:
+                continue
+            base_speed = None
+            try:
+                base_speed = ShellParams(shot.shell, descr).shotSpeed
+            except Exception:
+                base_speed = None
+            if base_speed is None:
+                base_speed = _base_shell_speed(shot)
+            if base_speed is None:
+                continue
+            speeds[sid] = float(base_speed) * speed_factor
+        except Exception:
+            continue
+
+    return {
+        'tank_name': tank_name,
+        'accuracy': accuracy,
+        'speeds': speeds,
+        'updated_at': time.time(),
+    }
+
+
+def refresh_garage_snapshot(reason=''):
+    try:
+        from CurrentVehicle import g_currentVehicle
+        vehicle = g_currentVehicle.item
+        if vehicle is None:
+            return False
+        snap = _build_garage_snapshot(vehicle)
+        _garage_snapshot[0] = snap
+        speeds_txt = u','.join([u'%.0f' % v for v in snap.get('speeds', {}).values()])
+        core.log('BLACKGUN', u'garage snapshot(%s): tank=%s accuracy=%.3f speeds=[%s]'
+                 % (reason, snap.get('tank_name'), snap.get('accuracy'), speeds_txt))
+        return True
+    except Exception:
+        core.log_exc('BLACKGUN-GARAGE')
+        return False
+
+
+def _on_garage_changed(*args):
+    refresh_garage_snapshot('changed')
+
+
+def install():
+    if _garage_installed[0]:
+        return
+    _garage_installed[0] = True
+    try:
+        from CurrentVehicle import g_currentVehicle
+        g_currentVehicle.onChanged += _on_garage_changed
+    except Exception:
+        core.log_exc('BLACKGUN-GARAGE-HOOK')
+    refresh_garage_snapshot('install')
+    try:
+        # 启动时车库车辆可能还没选好，短暂延迟后再取一次
+        BigWorld.callback(2.0, lambda: refresh_garage_snapshot('delayed'))
+    except Exception:
+        pass
+
+
+def _get_blackgun_stats(vtype, shotUsed, isSelfDriving):
+    accuracy = None
+    speed = None
+    source = 'base'
+    if isSelfDriving:
+        snap = _garage_snapshot[0]
+        if snap:
+            try:
+                battle_name = core._strip_nation(vtype.type.name)
+            except Exception:
+                battle_name = ''
+            snap_name = snap.get('tank_name') or ''
+            if not snap_name or not battle_name or snap_name == battle_name:
+                accuracy = snap.get('accuracy')
+                sid = _shell_id(shotUsed)
+                if sid is not None:
+                    speed = (snap.get('speeds') or {}).get(sid)
+                if accuracy is not None or speed is not None:
+                    source = 'garage'
+            else:
+                core.log('BLACKGUN', u'garage snapshot tank mismatch: snapshot=%s battle=%s -> base'
+                         % (snap_name, battle_name))
+    if accuracy is None:
+        accuracy = _base_accuracy(vtype)
+    if speed is None:
+        speed = _base_shell_speed(shotUsed)
+    return accuracy, speed, source
+
+
+def _is_rule_exempt(vtype, shotUsed, isSelfDriving):
+    try:
+        tags = vtype.type.tags
+        is_td = 'AT-SPG' in tags
+        is_spg = 'SPG' in tags
+    except Exception:
+        return False
+    accuracy, speed, source = _get_blackgun_stats(vtype, shotUsed, isSelfDriving)
+    if accuracy is None or speed is None:
+        core.log('BLACKGUN', u'rule check: source=%s accuracy=%s speed=%s -> cannot exempt'
+                 % (source, accuracy, speed))
+        return False
+    exempt = ((not is_td) and (not is_spg) and
+              accuracy < _BLACKGUN_ACCURACY_LIMIT and
+              speed >= _BLACKGUN_SHELL_SPEED_LIMIT)
+    core.log('BLACKGUN', u'rule check: source=%s acc=%.3f speed=%.0f td=%s spg=%s -> %s'
+             % (source, accuracy, speed, is_td, is_spg,
+                u'exempt(silent)' if exempt else u'not exempt'))
+    return exempt
 
 
 def _is_lt_152mm(shotUsed):
@@ -243,9 +417,6 @@ def blackgun_on_hit(attackerID, defenderID, damage, shotUsed, isSelfDriving, isS
         return
 
     tanks_inline = cfg.get('tanks') or []
-    whitelist = _load_whitelist()
-    if not whitelist and not tanks_inline:
-        return
 
     BWP = BigWorld.player()
     BWPA = BWP.arena
@@ -286,12 +457,6 @@ def blackgun_on_hit(attackerID, defenderID, damage, shotUsed, isSelfDriving, isS
             is_exempt = True
     except Exception:
         pass
-    if not is_exempt and whitelist:
-        try:
-            if pure_name in whitelist:
-                is_exempt = True
-        except Exception:
-            pass
     if not is_exempt and tank_classes:
         try:
             tags = vtype.type.tags
@@ -302,6 +467,9 @@ def blackgun_on_hit(attackerID, defenderID, damage, shotUsed, isSelfDriving, isS
         except Exception:
             pass
     if is_exempt:
+        return
+
+    if _is_rule_exempt(vtype, shotUsed, isSelfDriving):
         return
 
     atk_pos = core._getVehiclePos2D(attackerID)
