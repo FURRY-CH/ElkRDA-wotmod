@@ -4,7 +4,7 @@
 优先使用 aslain 的 gui.aslainMenu，其次回退到原版 gui.modsSettingsApi；
 两者模板格式一致：{'modDisplayName', 'column1', 'column2'}。
 
-所有界面文案通过 language.tr() 读取，支持 zh-cn / zh-tw / en 三语言。
+所有界面文案通过 language.tr() 读取，语言自动跟随客户端（zh-cn / zh-tw / en）。
 """
 from gui.mods.elk_rda import core
 from gui.mods.elk_rda import language
@@ -14,8 +14,6 @@ MOD_LINKAGE = 'ElkRDA'
 _api = None
 _api_source = ''
 _installed = [False]
-# 语言切换后重新注册模板的防抖标记
-_reregister_pending = [False]
 
 
 # 各车型可参与优先级排序的广播功能键（特殊事件广播不参与）
@@ -209,15 +207,6 @@ def _empty(height=6):
             'height': height}
 
 
-def _language_block():
-    labels = [name for _, name in language.LANGUAGES]
-    return [
-        _label(language.tr('section_language')),
-        _dropdown(language.tr('opt_language'), 'language',
-                  language.lang_index(), labels),
-    ]
-
-
 # 通风 / 输弹档位（下拉框索引 -> 百分比），同一类只能选一个，天然互斥
 _RELOAD_VENT_VALUES = (0.0, 5.0, 6.0, 7.5, 8.5)
 _RELOAD_VENT_KEYS = ('reload_none', 'reload_vent_white5', 'reload_vent_white6',
@@ -263,8 +252,6 @@ def _build_template():
         _checkbox(language.tr('opt_spectator'), 'spectator', _is_on('spectator', True)),
         _checkbox(language.tr('opt_only_spotted'), 'onlySpotted', _is_on('only_spotted', False)),
         _checkbox(language.tr('opt_real_damage_roll'), 'realDamageRoll', _is_on('real_damage_roll', False)),
-        _empty(),
-    ] + _language_block() + [
         _empty(),
         _label(language.tr('section_local_hints')),
         _checkbox(language.tr('opt_incoming_enabled'), 'incomingEnabled', _is_on('incoming.enabled', True)),
@@ -325,58 +312,10 @@ def _build_template():
             'column2': column2}
 
 
-def _reregister_template():
-    """按当前语言重建并重新注册设置模板（语言切换后调用，无需重启游戏）。
-
-    设置界面的标签文本是在注册模板时一次性生成的，切换语言后必须重新注册，
-    新模板才会写入设置 API 的模板表；随后重新打开设置窗口即按新语言显示。
-    """
-    api = _resolve_api()
-    if api is None:
-        return False
-    try:
-        # 先移除此前注册的同一回调，避免重复注册（Event 支持 -= 时生效）
-        try:
-            ev = getattr(api, 'onSettingsChanged', None)
-            if ev is not None:
-                ev -= _on_settings_changed
-        except Exception:
-            pass
-        api.setModTemplate(MOD_LINKAGE, _build_template(), _on_settings_changed)
-        core.log('MODUI', u'template re-registered, language=%s' % language.get_language())
-        return True
-    except Exception:
-        core.log_exc('MODUI-REREGISTER')
-        return False
-
-
-def _schedule_reregister():
-    """延迟到配置写入完成后再重建模板（回调执行期间不宜直接改注册表）。"""
-    if _reregister_pending[0]:
-        return
-    _reregister_pending[0] = True
-
-    def _run():
-        _reregister_pending[0] = False
-        _reregister_template()
-
-    try:
-        import BigWorld
-        BigWorld.callback(0.1, _run)
-    except Exception:
-        _run()
-
-
 def _on_settings_changed(linkage, new_settings):
     if linkage != MOD_LINKAGE or not isinstance(new_settings, dict):
         return
     patch = {}
-
-    # 语言下拉框：索引 -> 语言代码（特殊处理，不走通用 bool/int 转换）
-    if 'language' in new_settings:
-        patch['language'] = language.language_by_index(new_settings.get('language'))
-        # 语言变了：按新语言重建设置界面模板
-        _schedule_reregister()
 
     for js_key, flat_key in core._FIELD_MAP.iteritems():
         if js_key not in new_settings:

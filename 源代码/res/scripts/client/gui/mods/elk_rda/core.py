@@ -214,6 +214,7 @@ def save_to_json():
 def apply_patch(patch):
     if ElkRDA_settings is None:
         return False
+    old_lang = language._normalize(ElkRDA_settings.get('language'))
     for flat, value in patch.iteritems():
         parts = flat.split('.')
         node = ElkRDA_settings
@@ -224,10 +225,12 @@ def apply_patch(patch):
 
         node[parts[-1]] = value
 
-    # 语言变更：把仍为默认值的模板字段切换到新语言（用户自定义值保留）
+    # 语言变更：JSON 中的模板字段全部切到新语言（含已自定义的广播语句）
     if 'language' in patch:
         try:
-            language.localize_settings(ElkRDA_settings, ElkRDA_settings.get('language'))
+            new_lang = language._normalize(ElkRDA_settings.get('language'))
+            language.localize_settings(ElkRDA_settings, new_lang,
+                                       force=(new_lang != old_lang))
         except Exception:
             log_exc('CONFIG-LANG')
 
@@ -308,12 +311,13 @@ def loadConfig():
             log_exc('CONFIG')
 
     if not loaded:
-        # 外部配置不存在或无效：按当前语言生成默认配置并写出（自动创建目录/文件）
-        lang = language.DEFAULT_LANG
+        # 外部配置不存在或无效：按客户端语言生成默认配置并写出（自动创建目录/文件）
+        lang = language.get_client_language()
         ElkRDA_settings = language.get_localized_default(lang)
         language.set_language(lang)
         save_to_json()
-        log('CONFIG', u'external config missing/invalid, default (%s) written to %s' % (lang, CONFIG_PATH))
+        log('CONFIG', u'external config missing/invalid, default (%s, client=%s) written to %s' % (
+            lang, language.get_client_language_code(), CONFIG_PATH))
     else:
         missing = False
         for k, v in default.iteritems():
@@ -326,12 +330,16 @@ def loadConfig():
                         ElkRDA_settings[k][k2] = v2
                         missing = True
 
-        lang = language._normalize(ElkRDA_settings.get('language'))
+        # 语言自动跟随客户端；客户端语言变化时把 JSON 里所有广播/提示模板切到新语言
+        prev_lang = language._normalize(ElkRDA_settings.get('language'))
+        lang = language.get_client_language()
+        lang_changed = (lang != prev_lang)
         ElkRDA_settings['language'] = lang
-        # 把仍为默认值的模板字段切换为当前语言（用户自定义值保留）
-        if language.localize_settings(ElkRDA_settings, lang):
+        if language.localize_settings(ElkRDA_settings, lang, force=lang_changed):
             missing = True
         language.set_language(lang)
+        log('LANG', u'client=%s -> %s (prev=%s, changed=%s)' % (
+            language.get_client_language_code(), lang, prev_lang, lang_changed))
         if missing:
             save_to_json()
             log('CONFIG', u'backfilled/relocalized key(s) with %s defaults' % lang)
