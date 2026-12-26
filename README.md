@@ -34,7 +34,7 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 
 1. 退出游戏。
 2. 解压 `ElkRDA.zip`。
-3. 将 `2.4.2.2/` 下的 `.wotmod` 文件（`ElkRDA.wotmod` 和两个依赖模组）复制到游戏目录的 `mods/<当前游戏版本号>/`。
+3. 将压缩包内 `mods/` 下的 `.wotmod` 文件（`ElkRDA.wotmod` 和两个依赖模组）复制到游戏目录的 `mods/<当前游戏版本号>/`。
 4. 将 `configs/ElkRDA/` 复制到 `mods/configs/ElkRDA/`。
 5. 启动游戏，在模组设置中按需调整。
 
@@ -86,7 +86,7 @@ This is **branch2 (development)**, the only mainline for new features and ongoin
 
 1. Exit the game.
 2. Extract `ElkRDA.zip`.
-3. Copy the `.wotmod` files under `2.4.2.2/` (`ElkRDA.wotmod` and the two dependencies) into `mods/<current game version>/`.
+3. Copy the `.wotmod` files from `mods/` in the archive (`ElkRDA.wotmod` and the two dependencies) into the game's `mods/<current game version>/`.
 4. Copy `configs/ElkRDA/` into `mods/configs/ElkRDA/`.
 5. Launch the game and adjust settings as needed.
 
