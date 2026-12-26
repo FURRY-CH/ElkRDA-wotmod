@@ -1,6 +1,6 @@
 # ElkRDA（坦克世界信息广播模组）
 
-ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于 2.4.2.2），定位为**信息广播**：把战斗中的关键事件通过本地屏幕提示和团队/本地广播呈现给玩家，不提供瞄准辅助、装甲面板等独立 HUD。
+ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世界》所有版本），定位为**信息广播**：把战斗中的关键事件通过本地屏幕提示和团队/本地广播呈现给玩家，不提供瞄准辅助、装甲面板等独立 HUD。
 
 ## 分支说明
 
@@ -53,7 +53,7 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于 2.4.2.2）�
 
 # ElkRDA (World of Tanks Battle Information Mod)
 
-ElkRDA is a World of Tanks client mod (Python 2.7, for game version 2.4.2.2) built around **information broadcasting**: it presents key battle events through on-screen local hints and team/local broadcasts. It does not provide aiming assistance, armor panels, or other separate HUDs.
+ElkRDA is a World of Tanks client mod (Python 2.7, compatible with all World of Tanks versions) built around **information broadcasting**: it presents key battle events through on-screen local hints and team/local broadcasts. It does not provide aiming assistance, armor panels, or other separate HUDs.
 
 ## Branch Overview
 
