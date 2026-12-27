@@ -19,20 +19,46 @@ def flush_spg_damage(attackerID, key):
     cfg = core.ElkRDA_settings.get('announce_spg_damage') or {}
     if BattleReplay.g_replayCtrl.isPlaying or shotUsed is None:
         return
-    if len(targetSet) >= 2:
-        fmt = cfg.get('multi_format') or u''
-        if not fmt:
-            return
-        msg = core.formatMessage(fmt, attackerID, firstDefenderID, totalDamage, len(targetSet), len(targetSet), shotUsed, extraSubst={'target_count': len(targetSet)})
-        core._do_broadcast(prefix + msg, category='spg_damage')
-        core.log('SPG', u'multi: %d targets -> broadcast' % len(targetSet))
-    else:
-        fmt = cfg.get('format') or u''
-        if not fmt:
-            return
-        msg = core.formatMessage(fmt, attackerID, firstDefenderID, totalDamage, 1 if totalDamage > 0 else 0, 1, shotUsed)
-        core._do_broadcast(prefix + msg, category='spg_damage')
-        core.log('SPG', u'single: %d dmg -> broadcast' % totalDamage)
+    BWP = BigWorld.player()
+    if BWP is None or getattr(BWP, 'arena', None) is None:
+        return
+    try:
+        if len(targetSet) >= 2:
+            fmt = cfg.get('multi_format') or u''
+            if not fmt:
+                return
+            msg = core.formatMessage(fmt, attackerID, firstDefenderID, totalDamage, len(targetSet), len(targetSet), shotUsed, extraSubst={'target_count': len(targetSet)})
+            core._do_broadcast(prefix + msg, category='spg_damage')
+            core.log('SPG', u'multi: %d targets -> broadcast' % len(targetSet))
+        else:
+            fmt = cfg.get('format') or u''
+            if not fmt:
+                return
+            msg = core.formatMessage(fmt, attackerID, firstDefenderID, totalDamage, 1 if totalDamage > 0 else 0, 1, shotUsed)
+            core._do_broadcast(prefix + msg, category='spg_damage')
+            core.log('SPG', u'single: %d dmg -> broadcast' % totalDamage)
+    except Exception:
+        core.log_exc('SPG-FLUSH')
+
+
+def reset_all():
+    """换场时取消 SPG/出伤累计回调并清空缓存。"""
+    for entry in list(core.spgDamageCache.values()):
+        cb = entry[0] if entry else None
+        if cb is not None:
+            try:
+                BigWorld.cancelCallback(cb)
+            except Exception:
+                pass
+    core.spgDamageCache.clear()
+    for entry in list(core.outgoingDamageCache.values()):
+        cb = entry[0] if entry else None
+        if cb is not None:
+            try:
+                BigWorld.cancelCallback(cb)
+            except Exception:
+                pass
+    core.outgoingDamageCache.clear()
 
 
 def handle_outgoing(attackerID, defenderID, damage, shotUsed, attacker,
@@ -143,7 +169,11 @@ def flush_outgoing_damage(attackerID, defenderID, key):
         return
     entry = core.outgoingDamageCache.pop(key)
     BWP = BigWorld.player()
-    BWPA = BWP.arena
+    if BWP is None:
+        return
+    BWPA = getattr(BWP, 'arena', None)
+    if BWPA is None:
+        return
     spectatedID = BWP.inputHandler.ctrl.curVehicleID if core.ElkRDA_settings['spectator'] and not BWP.isVehicleAlive and hasattr(BWP.inputHandler.ctrl, 'curVehicleID') else None
     isSelfAttacker = attackerID == BWP.playerVehicleID
     isSpecAttacker = spectatedID is not None and attackerID == spectatedID
@@ -163,7 +193,10 @@ def flush_outgoing_damage(attackerID, defenderID, key):
     if not fmt:
         return
     prefix = u'' if isSelfAttacker else core._getSpectatorPrefix()
-    msg = core.formatMessage(fmt, attackerID, defenderID, entry[1], entry[2], entry[3], entry[4])
-    core._do_broadcast(prefix + msg, category='outgoing')
-    core.log('OUTGOING', u'timeout: %d dmg / %d hits / %d shots -> broadcast'
-        % (entry[1], entry[2], entry[3]))
+    try:
+        msg = core.formatMessage(fmt, attackerID, defenderID, entry[1], entry[2], entry[3], entry[4])
+        core._do_broadcast(prefix + msg, category='outgoing')
+        core.log('OUTGOING', u'timeout: %d dmg / %d hits / %d shots -> broadcast'
+            % (entry[1], entry[2], entry[3]))
+    except Exception:
+        core.log_exc('OUTGOING-FLUSH')

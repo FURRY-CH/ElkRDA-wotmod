@@ -257,7 +257,11 @@ def _trace_back_origin(point, velocity, gravity):
 
 
 def _known_vehicle_position(vehicleID):
-    """客户端当前已知的该车真实位置（点亮/在 AoI 内时才有）；取不到返回 None。"""
+    """客户端当前在 AoI 内的该车真实位置；取不到返回 None。
+
+    不读取 arena.positions：那里可能保留灭点前的最后已知位置，
+    会覆盖 tracer 反推导致火炮来向格子错误。
+    """
     if vehicleID is None:
         return None
     try:
@@ -266,21 +270,6 @@ def _known_vehicle_position(vehicleID):
             xyz = _point_xyz(getattr(entity, 'position', None))
             if xyz is not None and (abs(xyz[0]) > 0.001 or abs(xyz[2]) > 0.001):
                 return _WorldPoint(xyz[0], xyz[1], xyz[2])
-    except Exception:
-        pass
-    try:
-        arena = BigWorld.player().arena
-        positions = getattr(arena, 'positions', None)
-        if positions is not None:
-            pos = positions.get(vehicleID)
-            if pos is not None:
-                # ClientArena.__setVehiclePosition 存的是 (x, 0, z)
-                if len(pos) >= 3:
-                    x, z = float(pos[0]), float(pos[2])
-                else:
-                    x, z = float(pos[0]), float(pos[1])
-                if abs(x) > 0.001 or abs(z) > 0.001:
-                    return _WorldPoint(x, 0.0, z)
     except Exception:
         pass
     return None
