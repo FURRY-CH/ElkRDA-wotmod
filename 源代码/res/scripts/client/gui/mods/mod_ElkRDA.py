@@ -4,7 +4,6 @@ from gui.mods.elk_rda import settings_api
 from gui.mods.elk_rda import hooks
 from gui.mods.elk_rda import broadcast_black_gun
 from gui.mods.elk_rda import spg_direction
-from gui.mods.elk_rda import pve_probe
 
 core.loadConfig()
 core.log('MEASURE', u'实测装填（数秒）%s'
@@ -29,10 +28,12 @@ try:
 except Exception:
     core.log_exc('SPGDIR-INSTALL')
 
-try:
-    pve_probe.install()
-except Exception:
-    core.log_exc('PVE-DIAG-INSTALL')
+if (core.ElkRDA_settings or {}).get('debug_pve_probe', False):
+    try:
+        from gui.mods.elk_rda import pve_probe
+        pve_probe.install()
+    except Exception:
+        core.log_exc('PVE-DIAG-INSTALL')
 
 try:
     core.install_reload_hook()

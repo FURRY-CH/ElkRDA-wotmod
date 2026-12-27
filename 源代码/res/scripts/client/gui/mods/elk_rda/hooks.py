@@ -84,11 +84,29 @@ def _take_hit(self, attackerID, damage):
             except Exception:
                 pass
         if picked is None:
-            # 退而求其次：同一攻击者最早的一条（先到先得）
+            # 退而求其次：同一攻击者里取伤害最接近的一条（残余血量截断/过杀时伤害
+            # 可能小于 showDamageFromShot 记录的原始值，不能简单取最早一条）
+            target = None
+            try:
+                target = float(damage) if damage is not None else None
+            except Exception:
+                target = None
+            best_score = None
             for i, rec in enumerate(records):
-                if rec[1] == attackerID:
+                if rec[1] != attackerID:
+                    continue
+                diff = 0.0
+                try:
+                    if target is not None and rec[4] is not None:
+                        diff = abs(float(rec[4]) - target)
+                    elif rec[4] is not None:
+                        diff = abs(float(rec[4]))
+                except Exception:
+                    diff = 0.0
+                score = (diff, i)
+                if best_score is None or score < best_score:
+                    best_score = score
                     picked = i
-                    break
         if picked is None:
             return None
         return records.pop(picked)
@@ -206,9 +224,10 @@ def _new_on_health_changed(self, newHealth, oldHealth, attackerID, attackReasonI
         core.playerMaxHealth = 0
         core._vehicle_max_health.clear()
         core.low_hp_tracked_id[0] = None
+        core.reset_broadcast_queue()
         broadcast_simple.reset_health_flags()
         broadcast_black_gun.reset_all()
-        dispatcher.reset_fire_state()
+        dispatcher.reset_arena_state()
         core.log('LOWHP', u'arena changed uid=%s -> reset all' % cur_uid)
 
     if 0 <= newHealth < oldHealth:

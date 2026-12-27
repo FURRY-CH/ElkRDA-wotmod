@@ -57,6 +57,22 @@ def reset_fire_state():
     _ram_cache.clear()
 
 
+def reset_arena_state():
+    """换场时取消所有伤害/连发/受击/出伤回调并清空跨场缓存。"""
+    reset_fire_state()
+    for key, entry in list(core.burstCache.items()):
+        cb = entry[0] if entry else None
+        if cb is not None:
+            try:
+                BigWorld.cancelCallback(cb)
+            except Exception:
+                pass
+    core.burstCache.clear()
+    core._last_shot_used.clear()
+    broadcast_simple.reset_incoming_state()
+    broadcast_outgoing.reset_all()
+
+
 def _pop_fire_entries_for_defender(defenderID):
     total = 0
     keys_to_remove = []
@@ -700,13 +716,18 @@ def announce_damage(attackerID, defenderID, damage, hitsDamage, hitsTotal, shotU
 
 def announce_burst(attackerID, defenderID, shotUsed, gunInstallationIndex=None):
     burstCacheKey = '%s#%s' % (defenderID, attackerID)
-    burstCacheTuple = core.burstCache[burstCacheKey]
-    del core.burstCache[burstCacheKey]
+    burstCacheTuple = core.burstCache.pop(burstCacheKey, None)
+    if burstCacheTuple is None:
+        return
     damage = burstCacheTuple[1]
     hits = burstCacheTuple[2]
     total = burstCacheTuple[3]
     BWP = BigWorld.player()
-    BWPA = BWP.arena
+    if BWP is None:
+        return
+    BWPA = getattr(BWP, 'arena', None)
+    if BWPA is None:
+        return
     spectatedID = BWP.inputHandler.ctrl.curVehicleID if core.ElkRDA_settings['spectator'] and not BWP.isVehicleAlive and hasattr(BWP.inputHandler.ctrl, 'curVehicleID') else None
     isSelfAttacker = attackerID == BWP.playerVehicleID
     isSelfDefender = defenderID == BWP.playerVehicleID
@@ -726,10 +747,10 @@ def announce_burst(attackerID, defenderID, shotUsed, gunInstallationIndex=None):
         return
     if isSelfAttacker:
         broadcast_outgoing.handle_outgoing(attackerID, defenderID, damage, shotUsed, attacker, True, False, hits, total)
-        broadcast_black_gun.blackgun_on_hit(attackerID, defenderID, damage, shotUsed, True, False)
+        broadcast_black_gun.blackgun_on_hit(attackerID, defenderID, damage, shotUsed, True, False, hits, total)
     elif spectatedIsAlly and isSpecAttacker:
         broadcast_outgoing.handle_outgoing(attackerID, defenderID, damage, shotUsed, attacker, False, True, hits, total)
-        broadcast_black_gun.blackgun_on_hit(attackerID, defenderID, damage, shotUsed, False, True)
+        broadcast_black_gun.blackgun_on_hit(attackerID, defenderID, damage, shotUsed, False, True, hits, total)
 
 
 def announce_damage_proxy(attackerID, defenderID, damage, effectIndex, is_kill=False,
@@ -808,7 +829,7 @@ def announce_damage_proxy(attackerID, defenderID, damage, effectIndex, is_kill=F
             return
         if isSelfAttacker:
             broadcast_outgoing.handle_outgoing(attackerID, defenderID, damage, shotUsed, attacker, True, False, hitsDamage, 1)
-            broadcast_black_gun.blackgun_on_hit(attackerID, defenderID, damage, shotUsed, True, False)
+            broadcast_black_gun.blackgun_on_hit(attackerID, defenderID, damage, shotUsed, True, False, hitsDamage, 1)
         elif spectatedIsAlly and isSpecAttacker:
             broadcast_outgoing.handle_outgoing(attackerID, defenderID, damage, shotUsed, attacker, False, True, hitsDamage, 1)
-            broadcast_black_gun.blackgun_on_hit(attackerID, defenderID, damage, shotUsed, False, True)
+            broadcast_black_gun.blackgun_on_hit(attackerID, defenderID, damage, shotUsed, False, True, hitsDamage, 1)

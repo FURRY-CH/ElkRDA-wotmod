@@ -8,8 +8,8 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 
 | 分支 | 定位 | 版本 | 说明 |
 |---|---|---|---|
-| `branch1` | 维护版 | v2.10.0_4 | 停止新增功能，仅维护现有功能与修复 bug；**不含**“敌方装填数秒”功能 |
-| `branch2` | 开发版 | v2.10.1 | 后续新功能开发主线；**包含**“敌方装填数秒”（实测装填）功能 |
+| `branch1` | 维护版 | v2.10.0_5 | 停止新增功能，仅维护现有功能与修复 bug；**不含**“敌方装填数秒”功能 |
+| `branch2` | 开发版 | v2.10.2 | 后续新功能开发主线；**包含**“敌方装填数秒”（实测装填）功能 |
 
 当前你查看的是 **branch2 开发版**，它在 `branch1` 功能基础上额外包含“敌方装填数秒”实测装填逻辑，并作为后续新功能与修改的唯一主线。
 
@@ -47,7 +47,7 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 
 ## 版本说明
 
-- `branch2` 为开发主线，版本号当前为 `v2.10.1`。
+- `branch2` 为开发主线，版本号当前为 `v2.10.2`。
 - 更详细的结构与模块说明见本地项目文档 `项目结构.md`。
 
 ---
@@ -60,8 +60,8 @@ ElkRDA is a World of Tanks client mod (Python 2.7, compatible with all World of 
 
 | Branch | Role | Version | Notes |
 |---|---|---|---|
-| `branch1` | Maintenance | v2.10.0_4 | No new features; maintenance and bug fixes only. Does **not** include enemy reload measurement ("reload seconds"). |
-| `branch2` | Development | v2.10.1 | Main development branch for future features. **Includes** enemy reload measurement ("reload seconds"). |
+| `branch1` | Maintenance | v2.10.0_5 | No new features; maintenance and bug fixes only. Does **not** include enemy reload measurement ("reload seconds"). |
+| `branch2` | Development | v2.10.2 | Main development branch for future features. **Includes** enemy reload measurement ("reload seconds"). |
 
 This is **branch2 (development)**, the only mainline for new features and ongoing changes. It builds on `branch1` and additionally includes the enemy reload measurement logic.
 
@@ -99,5 +99,5 @@ This is **branch2 (development)**, the only mainline for new features and ongoin
 
 ## Versioning
 
-- `branch2` is the development mainline; the current version is `v2.10.1`.
+- `branch2` is the development mainline; the current version is `v2.10.2`.
 - For detailed module documentation, see the local `项目结构.md`.

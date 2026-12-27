@@ -16,13 +16,15 @@ def show_damage_hint(attackerID, defenderID, damage, hitsDamage, hitsTotal, shot
                 core.showMessage(core.formatMessage(
                     core.ElkRDA_settings['outgoing']['format'], attackerID, defenderID,
                     damage, hitsDamage, hitsTotal, shotUsed,
-                    localHint=True, dirVehicleID=defenderID
+                    localHint=True, dirVehicleID=defenderID,
+                    gunInstallationIndex=gunInstallationIndex
                 ))
         elif core.ElkRDA_settings['outgoing_nodamage']['enabled']:
             core.showMessage(core.formatMessage(
                 core.ElkRDA_settings['outgoing_nodamage']['format'], attackerID, defenderID,
                 damage, hitsDamage, hitsTotal, shotUsed,
-                localHint=True, dirVehicleID=defenderID
+                localHint=True, dirVehicleID=defenderID,
+                gunInstallationIndex=gunInstallationIndex
             ))
     if isSelfDefender or isSpecDefender:
         if not core.ElkRDA_settings['only_spotted'] or core.isVehicleSpotted(attackerID):

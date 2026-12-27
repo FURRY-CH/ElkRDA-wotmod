@@ -329,7 +329,11 @@ def _flush(reason):
     cfg = core.ElkRDA_settings.get('announce_black_gun') or {}
 
     BWP = BigWorld.player()
-    BWPA = BWP.arena
+    if BWP is None:
+        return
+    BWPA = getattr(BWP, 'arena', None)
+    if BWPA is None:
+        return
     if BWPA.vehicles.get(attacker_id) is None:
         core.log('BLACKGUN', u'window closed (%s): attacker %s gone -> silent'
             % (reason, attacker_id))
@@ -353,7 +357,8 @@ def _flush(reason):
         avg_dist = int(round(t['sum_dist'] / t['hits'])) if t['hits'] else t['last_dist']
         try:
             msg = core.formatMessage(fmt, attacker_id, target_id,
-                                 t['damage'], 1, 1, shot_used,
+                                 t['damage'], t.get('hits_damage', t['hits']),
+                                 t.get('shots', t['hits']), shot_used,
                                  extraSubst={
                                      'distance': str(avg_dist),
                                      'window_secs': window_str
@@ -373,9 +378,13 @@ def _flush(reason):
 
         total_damage = 0
         total_hits = 0
+        total_hits_damage = 0
+        total_shots = 0
         for tid, t in targets.iteritems():
             total_damage += t['damage']
             total_hits += t['hits']
+            total_hits_damage += t.get('hits_damage', t['hits'])
+            total_shots += t.get('shots', t['hits'])
 
         if total_hits <= 0:
             core.log('BLACKGUN', u'window closed (%s): multi target 0 hits -> silent' % reason)
@@ -394,7 +403,7 @@ def _flush(reason):
 
         try:
             msg = core.formatMessage(fmt, attacker_id, placeholder_defender,
-                                 total_damage, 1, 1, shot_used,
+                                 total_damage, total_hits_damage, total_shots, shot_used,
                                  extraSubst={
                                      'distance': str(report_dist),
                                      'attacker_count': str(len(targets)),
@@ -409,7 +418,12 @@ def _flush(reason):
             % (reason, total_damage, total_hits, len(targets), report_dist))
 
 
-def blackgun_on_hit(attackerID, defenderID, damage, shotUsed, isSelfDriving, isSpectator):
+def blackgun_on_hit(attackerID, defenderID, damage, shotUsed, isSelfDriving, isSpectator,
+                    hitsDamage=None, hitsTotal=None):
+    if hitsDamage is None:
+        hitsDamage = 1 if damage > 0 else 0
+    if hitsTotal is None:
+        hitsTotal = 1
     cfg = core.ElkRDA_settings.get('announce_black_gun') or {}
     if not cfg.get('enabled', False):
         return
@@ -419,7 +433,11 @@ def blackgun_on_hit(attackerID, defenderID, damage, shotUsed, isSelfDriving, isS
     tanks_inline = cfg.get('tanks') or []
 
     BWP = BigWorld.player()
-    BWPA = BWP.arena
+    if BWP is None:
+        return
+    BWPA = getattr(BWP, 'arena', None)
+    if BWPA is None:
+        return
     attacker = BWPA.vehicles.get(attackerID)
     defender = BWPA.vehicles.get(defenderID)
     if attacker is None or defender is None:
@@ -516,10 +534,17 @@ def blackgun_on_hit(attackerID, defenderID, damage, shotUsed, isSelfDriving, isS
     if damage > 0 and dist > min_distance:
         t = core._blackgun_window['targets'].get(defenderID)
         if t is None:
-            t = {'damage': 0, 'hits': 0, 'sum_dist': 0.0, 'last_dist': 0}
+            t = {'damage': 0, 'hits': 0, 'hits_damage': 0, 'shots': 0,
+                 'sum_dist': 0.0, 'last_dist': 0}
             core._blackgun_window['targets'][defenderID] = t
         t['damage'] += damage
         t['hits'] += 1
+        try:
+            t['hits_damage'] += max(0, int(hitsDamage))
+            t['shots'] += max(0, int(hitsTotal))
+        except Exception:
+            t['hits_damage'] += 1 if damage > 0 else 0
+            t['shots'] += 1
         t['sum_dist'] += distance
         t['last_dist'] = distance
         if shotUsed is not None:

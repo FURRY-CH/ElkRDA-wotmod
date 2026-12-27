@@ -40,12 +40,13 @@ _enemy_reload_measure_arena = [None]
 _ENEMY_RELOAD_VOLLEY_GUARD = 1.0
 _broadcast_queue = []
 _broadcast_timer = [None]
-_BROADCAST_TICK_INTERVAL = 3.0
 _BROADCAST_QUEUE_MAX = 2
-_BROADCAST_EXPIRE_SECONDS = 3.0
+# 等待聊天冷却后仍可发送：过期时间必须大于 5 秒聊天冷却，否则排队消息会先过期
+_BROADCAST_EXPIRE_SECONDS = 6.0
 _BROADCAST_LOG_COUNT = [0]
 # 游戏聊天发言有 5 秒间隔限制，记录任意模组最后一次发言时间用于避让
 _CHAT_SEND_INTERVAL = 5.0
+_CHAT_SEND_BUFFER = 0.05
 _last_chat_sent = [0.0]
 
 # ── 特长装填估算 ──────────────────────────────────────────────
@@ -111,10 +112,7 @@ def log_set_rotate_enabled(v):
 BIG_GUN_CALIBER = 160
 BLACKGUN_LT_152MM_CALIBER = 152
 BLACKGUN_LT_152MM_EXCLUDE_TANKS = frozenset([u'A100_T49', u'A116_XM551'])
-BLACKGUN_FULLY_EXCLUDE_TANKS = frozenset([u'Cz24_Vz_64_Blesk',
- u'Cz28_LPT_67_Selma',
- u'Cz34_Vz_71_Tesak',
- u'Cz33_Vz_68_Squall'])
+BLACKGUN_FULLY_EXCLUDE_TANKS = frozenset()
 
 AUTOCANNON_WINDOW_0_8 = frozenset([
     u'A187_Ares_75',
@@ -2218,11 +2216,19 @@ def _send_now(msg):
         log_exc('BROADCAST')
 
 
-def _broadcast_tick():
+def reset_broadcast_queue():
+    """换场时清空广播队列并取消待发送回调，避免在车库/下一场误发。"""
+    cb = _broadcast_timer[0]
     _broadcast_timer[0] = None
-    if not _broadcast_queue:
-        return
-    now = time.time()
+    if cb is not None:
+        try:
+            BigWorld.cancelCallback(cb)
+        except Exception:
+            pass
+    _broadcast_queue[:] = []
+
+
+def _filter_expired_broadcasts(now):
     filtered = []
     for p, t, msg in _broadcast_queue:
         if now - t >= _BROADCAST_EXPIRE_SECONDS:
@@ -2232,6 +2238,22 @@ def _broadcast_tick():
         log('DIAG-Q', u'expired=%d threshold=%.1fs remaining=%d'
             % (len(_broadcast_queue) - len(filtered), _BROADCAST_EXPIRE_SECONDS, len(filtered)))
     _broadcast_queue[:] = filtered
+
+
+def _broadcast_tick():
+    _broadcast_timer[0] = None
+    if not _broadcast_queue:
+        return
+    now = time.time()
+    wait = _CHAT_SEND_INTERVAL - (now - _last_chat_sent[0])
+    if wait > _CHAT_SEND_BUFFER:
+        # 聊天冷却中：先剔除已过期消息，再等冷却结束后重试，不能直接丢弃排队消息
+        _filter_expired_broadcasts(now)
+        if not _broadcast_queue:
+            return
+        _broadcast_timer[0] = BigWorld.callback(wait + _CHAT_SEND_BUFFER, _broadcast_tick)
+        return
+    _filter_expired_broadcasts(now)
     if not _broadcast_queue:
         return
     _broadcast_queue.sort(key=lambda x: (x[0], x[1]))
@@ -2240,7 +2262,9 @@ def _broadcast_tick():
         % (p, now - t, len(_broadcast_queue), (msg or u'')[:40]))
     _send_now(msg)
     if _broadcast_queue:
-        _broadcast_timer[0] = BigWorld.callback(_BROADCAST_TICK_INTERVAL, _broadcast_tick)
+        # 下一发必须等满聊天冷却，避免落入 5 秒发言限制被游戏丢弃
+        _broadcast_timer[0] = BigWorld.callback(
+            _CHAT_SEND_INTERVAL + _CHAT_SEND_BUFFER, _broadcast_tick)
 
 
 # ── 群体嘲讽 ──────────────────────────────────────────────
