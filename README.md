@@ -8,8 +8,8 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 
 | 分支 | 定位 | 版本 | 说明 |
 |---|---|---|---|
-| `branch1` | 维护版 | v2.10.0_6 | 停止新增功能，仅维护现有功能与修复 bug；**不含**“敌方装填数秒”功能 |
-| `branch2` | 开发版 | v2.10.3 | 后续新功能开发主线；**包含**“敌方装填数秒”（实测装填）功能 |
+| `branch1` | 维护版 | v2.10.0_7 | 停止新增功能，仅维护现有功能与修复 bug；**不含**“敌方装填数秒”功能 |
+| `branch2` | 开发版 | v2.10.4 | 后续新功能开发主线；**包含**“敌方装填数秒”（实测装填）功能 |
 
 当前你查看的是 **branch2 开发版**，它在 `branch1` 功能基础上额外包含“敌方装填数秒”实测装填逻辑，并作为后续新功能与修改的唯一主线。
 
@@ -19,7 +19,7 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 - 敌方火炮开火提示与弹道反推来向格子广播（`$spg_dir`）
 - 黑枪广播：不再依赖内置白名单文件，改为按车辆属性自动判定（百米精度 <0.29、弹速 ≥1000 m/s、非坦歼、非 SPG 四项全满足才排除；自己用车库含配件/乘员的有效参数，观战队友回退基础数据）；含距离门槛、滑动窗口累计，窗口按每发重新计时，弹匣/弹鼓/自动炮按短装填计时
 - 大口径广播：对敌伤害达到 400 显示完整信息，不足 400 只显示装填时间
-- 低血量预警、特殊死亡判定、连发伤害压缩；单发炮连续发射 6 秒间隔伤害合并、造成伤害累计达阈值立即广播、受到伤害按目标预估装填切换 3 秒/条件结算
+- 低血量预警、特殊死亡判定、连发伤害压缩；装填 ≤6 秒的单发炮连续发射 6 秒间隔伤害合并（装填 >6 秒立即显示）、造成伤害累计达阈值立即广播、受到伤害按攻击者预估装填分开结算（慢装填保持 3 秒合并，≤7 秒快装填取消 3 秒并按停止开火/下一发未击穿结算）
 - **敌方装填数秒**：结合客户端装填回调实测并显示装填秒数（branch2 独有）
 - 多语言：自动跟随游戏客户端语言（简体中文 / 繁体中文 / 英文；其他语言统一使用英文），切换语言时同步更新配置中的广播语句，并带有游戏内设置界面
 
@@ -47,7 +47,7 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 
 ## 版本说明
 
-- `branch2` 为开发主线，版本号当前为 `v2.10.3`。
+- `branch2` 为开发主线，版本号当前为 `v2.10.4`。
 - 更详细的结构与模块说明见本地项目文档 `项目结构.md`。
 
 ## 许可证
@@ -65,8 +65,8 @@ ElkRDA is a World of Tanks client mod (Python 2.7, compatible with all World of 
 
 | Branch | Role | Version | Notes |
 |---|---|---|---|
-| `branch1` | Maintenance | v2.10.0_6 | No new features; maintenance and bug fixes only. Does **not** include enemy reload measurement ("reload seconds"). |
-| `branch2` | Development | v2.10.3 | Main development branch for future features. **Includes** enemy reload measurement ("reload seconds"). |
+| `branch1` | Maintenance | v2.10.0_7 | No new features; maintenance and bug fixes only. Does **not** include enemy reload measurement ("reload seconds"). |
+| `branch2` | Development | v2.10.4 | Main development branch for future features. **Includes** enemy reload measurement ("reload seconds"). |
 
 This is **branch2 (development)**, the only mainline for new features and ongoing changes. It builds on `branch1` and additionally includes the enemy reload measurement logic.
 
@@ -104,7 +104,7 @@ This is **branch2 (development)**, the only mainline for new features and ongoin
 
 ## Versioning
 
-- `branch2` is the development mainline; the current version is `v2.10.3`.
+- `branch2` is the development mainline; the current version is `v2.10.4`.
 - For detailed module documentation, see the local `项目结构.md`.
 
 ## License
