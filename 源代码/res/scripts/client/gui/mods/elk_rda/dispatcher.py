@@ -69,6 +69,7 @@ def reset_arena_state():
                 pass
     core.burstCache.clear()
     core._last_shot_used.clear()
+    local_hints.reset_hint_state()
     broadcast_simple.reset_incoming_state()
     broadcast_outgoing.reset_all()
 

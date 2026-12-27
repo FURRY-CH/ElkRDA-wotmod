@@ -5,6 +5,9 @@ from gui.mods.elk_rda import core
 
 # 大口径广播伤害门槛：达到该伤害才广播完整伤害信息；不足时只广播装填时间。
 _BIG_GUN_MIN_DAMAGE = 400
+# 造成伤害累计窗口（秒）：同一攻击者对同一目标在窗口内的伤害合并累计。
+# 游戏连续发射判定 6 秒 + 0.5 秒回调缓冲。
+_OUTGOING_ACCUMULATE_WINDOW = 6.5
 
 
 def flush_spg_damage(attackerID, key):
@@ -119,84 +122,50 @@ def handle_outgoing(attackerID, defenderID, damage, shotUsed, attacker,
                              % (damage, _BIG_GUN_MIN_DAMAGE))
             return
     outKey = '%s#%s' % (defenderID, attackerID)
-    if outKey in core.outgoingDamageCache:
-        prev = core.outgoingDamageCache[outKey]
-        BigWorld.cancelCallback(prev[0])
+    fmt = cfg.get('format') or u''
+    prev = core.outgoingDamageCache.pop(outKey, None)
+    if prev is not None:
+        prevCb = prev[0]
+        if prevCb is not None:
+            try:
+                BigWorld.cancelCallback(prevCb)
+            except Exception:
+                pass
         totalDamage = prev[1] + damage
         totalHits = prev[2] + hitsDamage
         totalShots = prev[3] + hitsTotal
         firstShotUsed = prev[4]
-        thresholdReached = prev[5]
+        isAccumulated = True
     else:
         totalDamage = damage
         totalHits = hitsDamage
         totalShots = hitsTotal
         firstShotUsed = shotUsed
-        thresholdReached = False
-    fmt = cfg.get('format') or u''
-    if damage >= threshold:
-        if outKey in core.outgoingDamageCache:
-            del core.outgoingDamageCache[outKey]
+        isAccumulated = False
+    # 累计伤害达到阈值立即广播，并清空这一批累计，后续命中重新累计。
+    if totalDamage >= threshold:
         if fmt:
             msg = core.formatMessage(fmt, attackerID, defenderID,
                                      totalDamage, totalHits, totalShots, firstShotUsed)
             core._do_broadcast(prefix + msg, category='outgoing')
-            core.log('OUTGOING', u'single: %d dmg / %d hits / %d shots -> broadcast'
-                % (totalDamage, totalHits, totalShots))
+            core.log('OUTGOING', u'%s: %d dmg / %d hits / %d shots -> broadcast'
+                % (u'accumulated' if isAccumulated else u'single',
+                   totalDamage, totalHits, totalShots))
         return
-    if totalDamage >= threshold:
-        thresholdReached = True
-    if damage == 0 and thresholdReached:
-        if outKey in core.outgoingDamageCache:
-            del core.outgoingDamageCache[outKey]
-        if fmt:
-            msg = core.formatMessage(fmt, attackerID, defenderID, totalDamage, totalHits, totalShots, firstShotUsed)
-            core._do_broadcast(prefix + msg, category='outgoing')
-            core.log('OUTGOING', u'accumulated: %d dmg / %d hits / %d shots -> broadcast'
-                % (totalDamage, totalHits, totalShots))
-        return
-    callback = BigWorld.callback(3, lambda aID=attackerID, dID=defenderID, k=outKey: flush_outgoing_damage(aID, dID, k))
+    callback = BigWorld.callback(
+        _OUTGOING_ACCUMULATE_WINDOW,
+        lambda aID=attackerID, dID=defenderID, k=outKey: flush_outgoing_damage(aID, dID, k))
     core.outgoingDamageCache[outKey] = (callback,
      totalDamage,
      totalHits,
      totalShots,
-     firstShotUsed,
-     thresholdReached)
+     firstShotUsed)
 
 
 def flush_outgoing_damage(attackerID, defenderID, key):
-    if key not in core.outgoingDamageCache:
+    entry = core.outgoingDamageCache.pop(key, None)
+    if entry is None:
         return
-    entry = core.outgoingDamageCache.pop(key)
-    BWP = BigWorld.player()
-    if BWP is None:
-        return
-    BWPA = getattr(BWP, 'arena', None)
-    if BWPA is None:
-        return
-    spectatedID = BWP.inputHandler.ctrl.curVehicleID if core.ElkRDA_settings['spectator'] and not BWP.isVehicleAlive and hasattr(BWP.inputHandler.ctrl, 'curVehicleID') else None
-    isSelfAttacker = attackerID == BWP.playerVehicleID
-    isSpecAttacker = spectatedID is not None and attackerID == spectatedID
-    spectatedIsAlly = False
-    if isSpecAttacker and spectatedID is not None:
-        specVehicle = BWPA.vehicles.get(spectatedID)
-        if specVehicle is not None:
-            spectatedIsAlly = specVehicle['team'] == BWP.team
-    if not (isSelfAttacker or spectatedIsAlly and isSpecAttacker):
-        return
-    if BattleReplay.g_replayCtrl.isPlaying:
-        return
-    cfg = core.ElkRDA_settings.get('announce_outgoing_damage') or {}
-    if not cfg.get('enabled', False) or not entry[5]:
-        return
-    fmt = cfg.get('format') or u''
-    if not fmt:
-        return
-    prefix = u'' if isSelfAttacker else core._getSpectatorPrefix()
-    try:
-        msg = core.formatMessage(fmt, attackerID, defenderID, entry[1], entry[2], entry[3], entry[4])
-        core._do_broadcast(prefix + msg, category='outgoing')
-        core.log('OUTGOING', u'timeout: %d dmg / %d hits / %d shots -> broadcast'
-            % (entry[1], entry[2], entry[3]))
-    except Exception:
-        core.log_exc('OUTGOING-FLUSH')
+    # 6 秒内累计仍未达到广播阈值：不广播，直接丢弃这一批累计。
+    core.log('OUTGOING', u'window expired below threshold: %d dmg / %d hits / %d shots -> no broadcast'
+        % (entry[1], entry[2], entry[3]))
