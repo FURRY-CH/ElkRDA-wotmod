@@ -49,6 +49,11 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 - `branch1` 版本号格式固定为 `v2.10.0_*`，每次维护或修复只递增末尾数字（当前 `v2.10.0_6`）。
 - 更详细的结构与模块说明见本地项目文档 `项目结构.md`。
 
+## 许可证
+
+- ElkRDA 原创代码与资源采用 [MIT License](LICENSE)。
+- `ElkRDA.zip` 内附带的第三方模组不在 MIT License 覆盖范围内，仍遵循各自许可证，详见 [NOTICE](NOTICE)。
+
 ---
 
 # ElkRDA (World of Tanks Battle Information Mod)
@@ -99,3 +104,8 @@ This is **branch1 (maintenance)**. Use `branch2` for the reload measurement feat
 
 - `branch1` uses `v2.10.0_*`; each maintenance/fix increments only the trailing number (currently `v2.10.0_6`).
 - For detailed module documentation, see the local `项目结构.md`.
+
+## License
+
+- ElkRDA original code and assets are licensed under the [MIT License](LICENSE).
+- Third-party mods bundled in `ElkRDA.zip` remain under their own licenses; see [NOTICE](NOTICE).
