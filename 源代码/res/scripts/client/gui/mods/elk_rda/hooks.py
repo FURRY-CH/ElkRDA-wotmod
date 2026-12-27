@@ -215,8 +215,9 @@ def _new_on_health_changed(self, newHealth, oldHealth, attackerID, attackReasonI
         core._last_arena_uid[0] = cur_uid
         # 诊断（临时）：换场前还有多少跨场残留状态
         try:
-            core.log('DIAG-ARENA', u'reset: incomingTimer=%s incomingCache=%d spgCache=%d outCache=%d burstCache=%d lastShot=%d spgDir=%d'
-                     % (core.incomingTimerActive, len(core.incomingDamageCache), len(core.spgDamageCache),
+            core.log('DIAG-ARENA', u'reset: incomingTimer=%s incomingCache=%d incomingFastCache=%d spgCache=%d outCache=%d burstCache=%d lastShot=%d spgDir=%d'
+                     % (core.incomingTimerActive, len(core.incomingDamageCache),
+                        len(core.incomingFastDamageCache), len(core.spgDamageCache),
                         len(core.outgoingDamageCache), len(core.burstCache), len(core._last_shot_used),
                         len(getattr(core.spg_direction, '_dir_by_attacker', {}))))
         except Exception:

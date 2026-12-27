@@ -8,14 +8,22 @@ _last_broadcast_pct = 100.0
 _INCOMING_MERGE_WINDOW = 3.0
 _INCOMING_FAST_RELOAD_LIMIT = 7.0
 _INCOMING_FAST_STOP_FIRE_TIMEOUT = 7.5
-_incoming_timer = [None]
-_incoming_token = [0]
+_incoming_timer = {'slow': None, 'fast': None}
+_incoming_token = {'slow': 0, 'fast': 0}
 
 
-def _cancel_incoming_timer():
-    _incoming_token[0] += 1
-    cb = _incoming_timer[0]
-    _incoming_timer[0] = None
+def _incoming_cache(kind):
+    return core.incomingFastDamageCache if kind == 'fast' else core.incomingDamageCache
+
+
+def _update_incoming_active():
+    core.incomingTimerActive = bool(core.incomingDamageCache or core.incomingFastDamageCache)
+
+
+def _cancel_incoming_timer(kind):
+    _incoming_token[kind] += 1
+    cb = _incoming_timer[kind]
+    _incoming_timer[kind] = None
     if cb is not None:
         try:
             BigWorld.cancelCallback(cb)
@@ -23,30 +31,31 @@ def _cancel_incoming_timer():
             pass
 
 
-def _schedule_incoming_timeout(delay, fast):
-    _cancel_incoming_timer()
-    token = _incoming_token[0]
-    _incoming_timer[0] = BigWorld.callback(
-        delay, lambda: _on_incoming_timeout(token, fast))
+def _schedule_incoming_timeout(kind, delay):
+    _cancel_incoming_timer(kind)
+    token = _incoming_token[kind]
+    _incoming_timer[kind] = BigWorld.callback(
+        delay, lambda k=kind, t=token: _on_incoming_timeout(k, t))
 
 
-def _on_incoming_timeout(token, fast):
-    if token != _incoming_token[0]:
+def _on_incoming_timeout(kind, token):
+    if token != _incoming_token[kind]:
         return
-    _incoming_timer[0] = None
-    if not core.incomingDamageCache:
-        core.incomingTimerActive = False
+    _incoming_timer[kind] = None
+    cache = _incoming_cache(kind)
+    if not cache:
+        _update_incoming_active()
         return
-    if fast:
-        last = core.incomingDamageCache.get('lastFastHit', 0.0)
+    if kind == 'fast':
+        last = cache.get('lastFastHit', 0.0)
         remain = _INCOMING_FAST_STOP_FIRE_TIMEOUT - (time.time() - last)
         if remain > 0.05:
-            _incoming_timer[0] = BigWorld.callback(
-                remain, lambda: _on_incoming_timeout(token, True))
+            _incoming_timer[kind] = BigWorld.callback(
+                remain, lambda k=kind, t=token: _on_incoming_timeout(k, t))
             return
-        flush_incoming_damage(reason='fast_stop_fire')
+        _flush_incoming_bucket('fast', reason='fast_stop_fire')
     else:
-        flush_incoming_damage(reason='timeout')
+        _flush_incoming_bucket('slow', reason='timeout')
 
 
 def _is_fast_reload_attacker(attackerID):
@@ -55,6 +64,19 @@ def _is_fast_reload_attacker(attackerID):
         return est is not None and 0 < float(est) <= _INCOMING_FAST_RELOAD_LIMIT
     except Exception:
         return False
+
+
+def _init_incoming_cache(cache, attackerID, defenderID, shotUsed, isSpectator):
+    cache['attackerID'] = attackerID
+    cache['defenderID'] = defenderID
+    cache['shotUsed'] = shotUsed
+    cache['damage'] = 0
+    cache['hits'] = 0
+    cache['shots'] = 0
+    cache['attackerSet'] = set()
+    cache['isSpectator'] = isSpectator
+    cache['fastAttackers'] = set()
+    cache['lastFastHit'] = 0.0
 
 
 def reset_health_flags():
@@ -68,16 +90,17 @@ def reset_health_flags():
 
 def reset_incoming_state():
     """取消受击累计回调并清空缓存（换场调用）。"""
-    _cancel_incoming_timer()
-    core.incomingTimerActive = False
-    core.incomingDamageCache.clear()
+    for kind in ('slow', 'fast'):
+        _cancel_incoming_timer(kind)
+        _incoming_cache(kind).clear()
+    _update_incoming_active()
 
 
-def flush_incoming_damage(reason='timeout'):
-    _cancel_incoming_timer()
-    core.incomingTimerActive = False
-    cache = core.incomingDamageCache
+def _flush_incoming_bucket(kind, reason='timeout'):
+    _cancel_incoming_timer(kind)
+    cache = _incoming_cache(kind)
     if not cache:
+        _update_incoming_active()
         return
     try:
         attackerID = cache.get('attackerID')
@@ -108,34 +131,36 @@ def flush_incoming_damage(reason='timeout'):
         core.log_exc('INCOMING-FLUSH')
     finally:
         cache.clear()
+        _update_incoming_active()
+
+
+def flush_incoming_damage(reason='timeout'):
+    """结算全部受击累计（慢装填按原 3 秒窗口；快装填按停止开火/未击穿）。"""
+    _flush_incoming_bucket('slow', reason=reason)
+    if core.incomingFastDamageCache:
+        _flush_incoming_bucket(
+            'fast',
+            reason='fast_stop_fire' if reason == 'timeout' else reason)
 
 
 def trigger_incoming(attackerID, defenderID, damage, hitsDamage, hitsTotal, shotUsed, isSpectator = False):
     cfg = core.ElkRDA_settings.get('announce_incoming_damage') or {}
     if not cfg.get('enabled', False):
         return
-    cache = core.incomingDamageCache
     is_fast = _is_fast_reload_attacker(attackerID)
-    # 对方预估装填 <= 7 秒：取消 3 秒自动合并；下一发未击穿我时立即结算此前累计的伤害。
     if is_fast and damage <= 0:
-        if (core.incomingTimerActive and cache.get('damage', 0) > 0
-                and attackerID in cache.get('fastAttackers', set())):
-            flush_incoming_damage(reason='fast_non_pen')
+        fast_cache = core.incomingFastDamageCache
+        if (fast_cache and fast_cache.get('damage', 0) > 0
+                and attackerID in fast_cache.get('fastAttackers', set())):
+            _flush_incoming_bucket('fast', reason='fast_non_pen')
         return
     if shotUsed is None:
         return
-    was_active = core.incomingTimerActive
+    kind = 'fast' if is_fast else 'slow'
+    cache = _incoming_cache(kind)
+    was_active = bool(cache)
     if not was_active:
-        cache['attackerID'] = attackerID
-        cache['defenderID'] = defenderID
-        cache['shotUsed'] = shotUsed
-        cache['damage'] = 0
-        cache['hits'] = 0
-        cache['shots'] = 0
-        cache['attackerSet'] = set()
-        cache['isSpectator'] = isSpectator
-        cache['fastAttackers'] = set()
-        cache['lastFastHit'] = 0.0
+        _init_incoming_cache(cache, attackerID, defenderID, shotUsed, isSpectator)
     elif cache.get('shotUsed') is None:
         cache['shotUsed'] = shotUsed
     if 'fastAttackers' not in cache:
@@ -147,15 +172,14 @@ def trigger_incoming(attackerID, defenderID, damage, hitsDamage, hitsTotal, shot
     cache['shots'] += hitsTotal
     cache['attackerSet'].add(attackerID)
     if is_fast:
-        # 快装填目标：改为滑动等待“停止开火”（7 秒阈值 + 0.5 秒缓冲）。
         cache['fastAttackers'].add(attackerID)
         cache['lastFastHit'] = time.time()
-        core.incomingTimerActive = True
-        _schedule_incoming_timeout(_INCOMING_FAST_STOP_FIRE_TIMEOUT, True)
+        _update_incoming_active()
+        _schedule_incoming_timeout('fast', _INCOMING_FAST_STOP_FIRE_TIMEOUT)
     elif not was_active:
-        # 慢装填目标：保持原有从首次受击起固定 3 秒合并。
-        core.incomingTimerActive = True
-        _schedule_incoming_timeout(_INCOMING_MERGE_WINDOW, False)
+        # 慢装填目标：保持原有从首次受击起固定 3 秒合并，且不受快装填目标影响。
+        _update_incoming_active()
+        _schedule_incoming_timeout('slow', _INCOMING_MERGE_WINDOW)
 
 
 def announce_spg_hit(attackerID, defenderID, damage, hitsDamage, hitsTotal, shotUsed, isSpectator):
