@@ -7,8 +7,9 @@ import BigWorld
 from gui.mods.elk_rda import core
 
 # 单发炮连续发射合并窗口（秒）：游戏连续发射判定 6 秒 + 0.5 秒回调缓冲。
-# 同一攻击者对同一目标在窗口内的命中合并为一条本地提示。
+# 只有装填 <=6 秒的单发炮才会被游戏视为连续发射；更慢的单发炮立即显示。
 _SINGLE_SHOT_HINT_WINDOW = 6.5
+_SINGLE_SHOT_HINT_RELOAD_LIMIT = 6.0
 _single_hint_cache = {}
 
 
@@ -24,8 +25,8 @@ def reset_hint_state():
     _single_hint_cache.clear()
 
 
-def _is_single_shot_merge_eligible(attackerID, gunInstallationIndex):
-    """是否走单发炮 6 秒合并：非 SPG、非多发射击武器，且连发压缩开关开启。"""
+def _is_single_shot_merge_eligible(attackerID, gunInstallationIndex, isSelfAttacker=False):
+    """是否走单发炮 6 秒合并：非 SPG、非多发射击武器，装填 <=6 秒，且连发压缩开关开启。"""
     try:
         cfg = core.ElkRDA_settings.get('burst_compression') or {}
         if not cfg.get('enabled', True):
@@ -64,6 +65,18 @@ def _is_single_shot_merge_eligible(attackerID, gunInstallationIndex):
             return False
         clip = getattr(gun, 'clip', None)
         if clip and len(clip) > 0 and int(clip[0]) > 1:
+            return False
+        est = None
+        if not isSelfAttacker:
+            try:
+                fn = getattr(core, 'getEnemyReloadMeasured', None)
+                if fn is not None:
+                    est = fn(attackerID)
+            except Exception:
+                est = None
+        if est is None:
+            est = core.getEffectiveReload(attackerID, is_self=bool(isSelfAttacker))
+        if est is None or float(est) > _SINGLE_SHOT_HINT_RELOAD_LIMIT:
             return False
         return True
     except Exception:
@@ -133,10 +146,11 @@ def show_damage_hint(attackerID, defenderID, damage, hitsDamage, hitsTotal, shot
                      gunInstallationIndex=None):
     """受到伤害/造成伤害的本地提示。
 
-    单发炮同一攻击者对同一目标的命中在 6 秒滑动窗口内合并显示，避免快射速单发炮
-    连续刷本地提示；多发射击武器继续走 dispatcher 的连发压缩。
+    单发炮装填 <=6 秒时，同一攻击者对同一目标的命中在 6 秒滑动窗口内合并显示，
+    避免快射速单发炮连续刷本地提示；装填 >6 秒的单发炮立即显示；
+    多发射击武器继续走 dispatcher 的连发压缩。
     """
-    if _is_single_shot_merge_eligible(attackerID, gunInstallationIndex):
+    if _is_single_shot_merge_eligible(attackerID, gunInstallationIndex, isSelfAttacker):
         key = (attackerID, defenderID)
         entry = _single_hint_cache.get(key)
         if entry is not None:
