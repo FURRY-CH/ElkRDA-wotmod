@@ -8,8 +8,8 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 
 | 分支 | 定位 | 版本 | 说明 |
 |---|---|---|---|
-| `branch1` | 维护版 | v2.10.0_5 | 停止新增功能，仅维护现有功能与修复 bug；**不含**“敌方装填数秒”功能 |
-| `branch2` | 开发版 | v2.10.2 | 后续新功能开发主线；**包含**“敌方装填数秒”（实测装填）功能 |
+| `branch1` | 维护版 | v2.10.0_6 | 停止新增功能，仅维护现有功能与修复 bug；**不含**“敌方装填数秒”功能 |
+| `branch2` | 开发版 | v2.10.3 | 后续新功能开发主线；**包含**“敌方装填数秒”（实测装填）功能 |
 
 当前你查看的是 **branch1 维护版**。需要“敌方装填数秒”功能或后续新功能，请使用 `branch2`。
 
@@ -19,7 +19,7 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 - 敌方火炮开火提示与弹道反推来向格子广播（`$spg_dir`）
 - 黑枪广播：不再依赖内置白名单文件，改为按车辆属性自动判定（百米精度 <0.29、弹速 ≥1000 m/s、非坦歼、非 SPG 四项全满足才排除；自己用车库含配件/乘员的有效参数，观战队友回退基础数据）；含距离门槛、滑动窗口累计，窗口按每发重新计时，弹匣/弹鼓/自动炮按短装填计时
 - 大口径广播：对敌伤害达到 400 显示完整信息，不足 400 只显示装填时间
-- 低血量预警、特殊死亡判定、连发伤害压缩
+- 低血量预警、特殊死亡判定、连发伤害压缩；单发炮连续发射 6 秒间隔伤害合并、造成伤害累计达阈值立即广播、受到伤害按目标预估装填切换 3 秒/条件结算
 - 多语言：自动跟随游戏客户端语言（简体中文 / 繁体中文 / 英文；其他语言统一使用英文），切换语言时同步更新配置中的广播语句，并带有游戏内设置界面
 
 ## 仓库目录
@@ -46,7 +46,7 @@ ElkRDA 是《坦克世界》客户端模组（Python 2.7，适用于《坦克世
 
 ## 版本说明
 
-- `branch1` 版本号格式固定为 `v2.10.0_*`，每次维护或修复只递增末尾数字（当前 `v2.10.0_5`）。
+- `branch1` 版本号格式固定为 `v2.10.0_*`，每次维护或修复只递增末尾数字（当前 `v2.10.0_6`）。
 - 更详细的结构与模块说明见本地项目文档 `项目结构.md`。
 
 ---
@@ -59,8 +59,8 @@ ElkRDA is a World of Tanks client mod (Python 2.7, compatible with all World of 
 
 | Branch | Role | Version | Notes |
 |---|---|---|---|
-| `branch1` | Maintenance | v2.10.0_5 | No new features; maintenance and bug fixes only. Does **not** include enemy reload measurement ("reload seconds"). |
-| `branch2` | Development | v2.10.2 | Main development branch for future features. **Includes** enemy reload measurement ("reload seconds"). |
+| `branch1` | Maintenance | v2.10.0_6 | No new features; maintenance and bug fixes only. Does **not** include enemy reload measurement ("reload seconds"). |
+| `branch2` | Development | v2.10.3 | Main development branch for future features. **Includes** enemy reload measurement ("reload seconds"). |
 
 This is **branch1 (maintenance)**. Use `branch2` for the reload measurement feature and future updates.
 
@@ -70,7 +70,7 @@ This is **branch1 (maintenance)**. Use `branch2` for the reload measurement feat
 - Enemy artillery fire alerts and ballistic back-calculation to a direction/grid broadcast (`$spg_dir`)
 - Black-gun (camper) broadcast: no built-in whitelist file; automatically excludes targets meeting all four criteria (100 m dispersion < 0.29, shell speed >= 1000 m/s, non-tank-destroyer, non-SPG; your own vehicle uses garage values including equipment and crew skills, while spectated allies fall back to base values); includes distance threshold and sliding-window accumulation, with the timer restarting on every hit and magazine/drum/autocannon guns using their intra-clip/short reload
 - Big-gun broadcast: full details for damage >= 400; reload time only below 400
-- Low-HP warnings, special-destruction detection, burst damage compression
+- Low-HP warnings, special-destruction detection, burst damage compression; single-shot continuous-fire 6-second interval merge, instant outgoing broadcast once accumulated damage reaches the threshold, and incoming broadcast switching between 3-second aggregation and conditional settlement based on the attacker's estimated reload
 - Multi-language: automatically follows the game client language (Simplified Chinese / Traditional Chinese / English; any other language falls back to English), updates broadcast messages in the config on language change, and includes an in-game settings UI
 
 ## Repository Layout
@@ -97,5 +97,5 @@ This is **branch1 (maintenance)**. Use `branch2` for the reload measurement feat
 
 ## Versioning
 
-- `branch1` uses `v2.10.0_*`; each maintenance/fix increments only the trailing number (currently `v2.10.0_5`).
+- `branch1` uses `v2.10.0_*`; each maintenance/fix increments only the trailing number (currently `v2.10.0_6`).
 - For detailed module documentation, see the local `项目结构.md`.
